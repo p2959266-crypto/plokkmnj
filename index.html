@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShadowInbox - Versão GitHub</title>
+    <style>
+        :root { --primary: #00d2ff; --bg: #121212; --card: #1e1e1e; --text: #ffffff; }
+        body { font-family: sans-serif; background: var(--bg); color: var(--text); display: flex; justify-content: center; padding: 20px; margin: 0; }
+        .container { width: 100%; max-width: 450px; background: var(--card); padding: 25px; border-radius: 15px; text-align: center; box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+        h1 { color: var(--primary); margin-bottom: 5px; }
+        .email-box { background: #2a2a2a; padding: 15px; border-radius: 8px; margin: 20px 0; border: 1px solid var(--primary); font-weight: bold; word-break: break-all; cursor: pointer; color: var(--primary); }
+        .btn-group { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+        button { padding: 12px; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; background: #333; color: white; transition: 0.3s; }
+        .btn-main { background: var(--primary); color: #000; }
+        .inbox { margin-top: 30px; text-align: left; }
+        .message { background: #2a2a2a; padding: 15px; border-radius: 8px; margin-bottom: 10px; border-left: 4px solid var(--primary); }
+        .message strong { display: block; margin-top: 5px; color: var(--primary); }
+        .message-body { background: #1a1a1a; padding: 10px; border-radius: 5px; margin-top: 10px; font-size: 0.85em; white-space: pre-wrap; color: #ccc; border: 1px solid #333; }
+        .loading { display: none; color: var(--primary); margin: 15px 0; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>📩 ShadowInbox</h1>
+        <p>Receba códigos de verificação</p>
+
+        <div id="email-display" class="email-box" onclick="copyEmail()">Clique em Gerar Novo</div>
+
+        <div class="btn-group">
+            <button class="btn-main" onclick="generateEmail()">🔄 Gerar Novo</button>
+            <button onclick="checkInbox()">📬 Ver Inbox</button>
+            <button onclick="copyEmail()">📋 Copiar</button>
+            <button onclick="location.reload()">🗑️ Limpar</button>
+        </div>
+
+        <div id="loader" class="loading">Verificando mensagens...</div>
+        <div class="inbox" id="inbox"></div>
+    </div>
+
+    <script>
+        let currentEmail = "";
+        let user = "";
+        let domain = "";
+        const API_BASE = "https://www.1secmail.com/api/v1/"; // HTTPS OBRIGATÓRIO
+
+        async function generateEmail() {
+            const domains = ["1secmail.com", "1secmail.net", "1secmail.org"];
+            domain = domains[Math.floor(Math.random() * domains.length)];
+            user = Math.random().toString(36).substring(2, 12);
+            currentEmail = `${user}@${domain}`;
+            
+            document.getElementById('email-display').innerText = currentEmail;
+            document.getElementById('inbox').innerHTML = "<p style='text-align:center; color: #888;'>E-mail ativo. Aguardando mensagens...</p>";
+        }
+
+        async function checkInbox() {
+            if (!currentEmail) return alert("Gere um e-mail primeiro!");
+            
+            const loader = document.getElementById('loader');
+            const inbox = document.getElementById('inbox');
+            loader.style.display = 'block';
+            inbox.innerHTML = "";
+
+            try {
+                // Busca lista de mensagens
+                const res = await fetch(`${API_BASE}?action=getMessages&login=${user}&domain=${domain}`);
+                const emails = await res.json();
+                
+                loader.style.display = 'none';
+
+                if (emails.length === 0) {
+                    inbox.innerHTML = '<p style="text-align:center; color: #888;">Inbox vazia. Tente novamente em alguns segundos.</p>';
+                    return;
+                }
+
+                for (const mail of emails) {
+                    // Busca o conteúdo de cada mensagem
+                    const detailRes = await fetch(`${API_BASE}?action=readMessage&login=${user}&domain=${domain}&id=${mail.id}`);
+                    const detail = await detailRes.json();
+
+                    const div = document.createElement('div');
+                    div.className = 'message';
+                    div.innerHTML = `
+                        <small>De: ${mail.from}</small>
+                        <strong>Assunto: ${mail.subject}</strong>
+                        <div class="message-body">${detail.textBody || detail.body || 'Mensagem sem conteúdo de texto.'}</div>
+                    `;
+                    inbox.appendChild(div);
+                }
+            } catch (e) {
+                loader.style.display = 'none';
+                console.error(e);
+                alert("Erro ao conectar com o serviço de e-mail. Verifique sua conexão.");
+            }
+        }
+
+        function copyEmail() {
+            const txt = document.getElementById('email-display').innerText;
+            if (txt.includes('@')) {
+                navigator.clipboard.writeText(txt);
+                alert("E-mail copiado!");
+            }
+        }
+    </script>
+</body>
+</html>
